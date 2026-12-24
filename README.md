@@ -101,16 +101,16 @@ await queue.dequeue({ signal: controller.signal });
 
 #### Instance methods / properties
 
-| Member                   | Description                                         |
-| ------------------------ | --------------------------------------------------- |
-| `enqueue(value)`         | Add an item. Suspends if buffer is full.            |
-| `dequeue(options?)`      | Remove and return the next item. Suspends if empty. |
-| `close()`                | Signal that no more items will be enqueued.         |
-| `size`                   | Number of buffered items.                           |
-| `empty()`                | `true` if no buffered items.                        |
-| `blocked()`              | `true` if consumers are waiting on an empty queue.  |
-| `closed`                 | `true` after `close()` has been called.             |
-| `[Symbol.asyncIterator]` | Iterate until the queue is closed and empty.        |
+| Member                   | Description                                                                                              |
+| ------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `enqueue(value)`         | Add an item. Suspends if buffer is full.                                                                 |
+| `dequeue(options?)`      | Remove and return the next item. Suspends if empty. Rejects with `QueueClosedError` if closed and empty. |
+| `close()`                | Signal that no more items will be enqueued. Ends loops that wait for one.                                |
+| `size`                   | Number of buffered items.                                                                                |
+| `empty()`                | `true` if no buffered items.                                                                             |
+| `blocked()`              | `true` if consumers are waiting on an empty queue.                                                       |
+| `closed`                 | `true` after `close()` has been called.                                                                  |
+| `[Symbol.asyncIterator]` | Iterate until the queue is closed and empty.                                                             |
 
 ---
 

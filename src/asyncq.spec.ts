@@ -1,5 +1,5 @@
 import { expect, test, describe } from "vitest";
-import { AsyncQueue } from "./asyncq.js";
+import { AsyncQueue, QueueClosedError } from "./asyncq.js";
 
 describe("AsyncQueue", () => {
   test("should enqueue and dequeue items", async () => {
@@ -100,5 +100,80 @@ describe("AsyncQueue maxSize", () => {
 
     controller.abort("cancelled");
     await expect(blocked).rejects.toBe("cancelled");
+  });
+});
+
+describe("AsyncQueue close", () => {
+  for (const maxSize of [undefined, 1]) {
+    test(`ends loops that wait for an item (maxSize ${maxSize})`, async () => {
+      const queue = new AsyncQueue<number>(maxSize ? { maxSize } : {});
+      const collect = async () => {
+        const items: number[] = [];
+        for await (const item of queue) items.push(item);
+        return items;
+      };
+      const loops = [collect(), collect()];
+
+      await queue.enqueue(1);
+      await queue.enqueue(2);
+      // Lets both loops take their item and wait for another.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      queue.close();
+
+      expect((await Promise.all(loops)).flat().sort()).toEqual([1, 2]);
+    });
+  }
+
+  test("rejects a dequeue that waits for an item", async () => {
+    const queue = new AsyncQueue<number>();
+    const waiting = queue.dequeue();
+    queue.close();
+    await expect(waiting).rejects.toBeInstanceOf(QueueClosedError);
+  });
+
+  test("rejects a dequeue once the last item is taken", async () => {
+    const queue = new AsyncQueue<number>();
+    queue.enqueue(1);
+    queue.close();
+
+    expect(await queue.dequeue()).toBe(1);
+    await expect(queue.dequeue()).rejects.toBeInstanceOf(QueueClosedError);
+  });
+
+  test("still gives the items of blocked producers", async () => {
+    const queue = new AsyncQueue<number>({ maxSize: 1 });
+    const producers = [1, 2, 3].map((item) => queue.enqueue(item));
+    queue.close();
+
+    const items: number[] = [];
+    for await (const item of queue) items.push(item);
+
+    expect(items).toEqual([1, 2, 3]);
+    await Promise.all(producers);
+  });
+
+  test("a loop passes on an item's own error", async () => {
+    const other = new QueueClosedError();
+    const queue = new AsyncQueue<number>();
+    const next = queue[Symbol.asyncIterator]().next();
+    queue.enqueue(Promise.reject(other));
+    await expect(next).rejects.toBe(other);
+  });
+
+  test("leaves no unhandled rejection when a signal was given", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const { signal } = new AbortController();
+      const queue = new AsyncQueue<number>();
+      const next = queue[Symbol.asyncIterator]({ signal }).next();
+      queue.close();
+      expect(await next).toEqual({ done: true, value: undefined });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+    expect(unhandled).toEqual([]);
   });
 });
