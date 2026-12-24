@@ -1,0 +1,61 @@
+{
+  "name": "@j4mesim/asynced",
+  "license": "MIT",
+  "version": "0.1.7",
+  "description": "Async tools for javascript",
+  "type": "commonjs",
+  "private": false,
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "files": ["dist"],
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "clean": "rm -rf ./dist",
+    "lint": "prettier --check . && eslint .",
+    "format": "prettier --write .",
+    "test": "bun test",
+    "test-dev": "bun test --watch",
+    "check": "tsc -p ./tsconfig.base.json --noEmit",
+    "generate": "node scripts/generate-package-json.mjs && prettier --write package.esm.json package.cjs.json",
+    "build:esm": "tsc -p tsconfig.esm.json && cp package.esm.json dist/esm/package.json",
+    "build:cjs": "tsc -p tsconfig.cjs.json && cp package.cjs.json dist/cjs/package.json",
+    "build": "bun run clean && bun run build:esm && bun run build:cjs",
+    "check:package": "node scripts/check-package.mjs",
+    "prepublishOnly": "bun run build && bun run check:package"
+  },
+  "dependencies": {
+    "date-fns": "^4.1.0",
+    "lodash": "^4.17.21"
+  },
+  "devDependencies": {
+    "@eslint/compat": "^2.0.1",
+    "@types/date-fns": "^2.5.3",
+    "@types/lodash": "^4.17.17",
+    "@types/node": "^25.0.9",
+    "@types/numjs": "^0.16.8",
+    "cli-progress": "^3.12.0",
+    "cli-spinners": "^3.2.0",
+    "dedent": "^1.6.0",
+    "eslint": "^9.28.0",
+    "eslint-config-prettier": "^10.1.5",
+    "esm": "^3.2.25",
+    "isbot": "^5.1.28",
+    "prettier": "^3.5.3",
+    "stdlib": "^0.6.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.36.0",
+    "vitest": "^4.0.17"
+  }
+}
