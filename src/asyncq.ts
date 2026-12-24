@@ -12,12 +12,23 @@ type EnqueueWaiter<T> = {
   reject: (reason?: unknown) => void;
 };
 
+/** Rejects a `dequeue()` that can never get an item, as the queue is closed. */
+export class QueueClosedError extends Error {
+  override name = "QueueClosedError";
+
+  constructor() {
+    super("The queue is closed.");
+  }
+}
+
 export class AsyncQueue<T> {
   private promises: Promise<T>[];
   private waiters: Set<Waiter<T>>;
   private enqueuers: EnqueueWaiter<T>[];
   private _closed = false;
   private maxSize?: number;
+  /** This queue's own, so that a loop can tell it from an item's error. */
+  private closedError = new QueueClosedError();
 
   constructor(options?: { signal?: AbortSignal; maxSize?: number }) {
     this.waiters = new Set();
@@ -56,6 +67,9 @@ export class AsyncQueue<T> {
   close() {
     if (this._closed) throw new Error("Cannot close a queue more than once.");
     this._closed = true;
+    // Consumers only wait when no items are left, so none will come.
+    this.waiters.forEach((waiter) => waiter.reject(this.closedError));
+    this.waiters.clear();
   }
 
   async enqueue(t: Promise<T> | T) {
@@ -98,6 +112,7 @@ export class AsyncQueue<T> {
       this._processNextEnqueuer();
       return promise;
     }
+    if (this._closed) throw this.closedError;
 
     const { promise: pairPromise, ...waiter } = newPromisePair<T>();
     this.waiters.add(waiter);
@@ -109,7 +124,9 @@ export class AsyncQueue<T> {
         }
       };
       signal.addEventListener("abort", onAbort, { once: true });
-      pairPromise.finally(() => signal.removeEventListener("abort", onAbort));
+      // Not `finally`, which would reject too, with nobody to handle it.
+      const cleanUp = () => signal.removeEventListener("abort", onAbort);
+      pairPromise.then(cleanUp, cleanUp);
     }
 
     return pairPromise;
@@ -140,10 +157,12 @@ export class AsyncQueue<T> {
           return { done: true, value: undefined };
         }
 
-        return {
-          done: false,
-          value: await this.dequeue(options),
-        };
+        try {
+          return { done: false, value: await this.dequeue(options) };
+        } catch (error) {
+          if (error !== this.closedError) throw error;
+          return { done: true, value: undefined };
+        }
       },
       [Symbol.asyncIterator]() {
         return this;
