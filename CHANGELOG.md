@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix `AsyncQueue.close()` leaving a `for await` loop waiting forever when the queue was already empty.
 - `AsyncQueue.dequeue()` rejects with the new `QueueClosedError` when the queue is closed and empty. It used to wait forever.
 - Fix an unhandled rejection when a `dequeue()` with a signal is aborted.
+- Fix `require("@j4mesim/asynced")`, which failed with "Cannot find module './mutex/index.js'".
 
 ## [0.1.6] - 2025-06-07
 
