@@ -27,6 +27,12 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Check that the generated package.json files are current
+        run: |
+          bun run generate
+          git add --all
+          git diff --cached --exit-code
+
       - name: Lint
         run: bun run lint
 
